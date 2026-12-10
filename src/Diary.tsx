@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, addDays, applyRepeats, dateLabel, dayTotals, exportBackup, logWeight, saveSettings, setWater, targetsOf, useSettings, MEAL_GROUPS, type Entry, type MealGroup, type Settings } from './db'
+import { db, addDays, applyRepeats, dateLabel, dayTotals, exportBackup, logWeight, saveIn, saveSettings, setWater, targetsOf, useSettings, MEAL_GROUPS, type Entry, type MealGroup, type Settings } from './db'
 import { expenditure, nutritionScore } from './calc'
 import { NBY, amt, fmt, type Nut } from './nutrients'
 import { Bar, Icon, MacroBar, NumIn, Page, Ring, Seg, SwipeRow, useNav, type Nav } from './ui'
@@ -247,10 +247,10 @@ function WaterCard({ s, oz, totalWater, date }: { s: Settings; oz: number; total
           onClick={() => setWater(date, i < full ? i * s.water.glassOz : (i + 1) * s.water.glassOz)}>{i === full && <Icon n="plus" />}</button>)}
       </div>
       {edit && <div className="grid2" style={{ marginBottom: 10 }}>
-        <label className="sub">Goal (fl oz)<NumIn value={s.water.goalOz} onChange={v => v && saveSettings({ water: { ...s.water, goalOz: v } })} /></label>
-        <label className="sub">Glass size (fl oz)<NumIn value={s.water.glassOz} onChange={v => v && saveSettings({ water: { ...s.water, glassOz: v } })} /></label>
+        <label className="sub">Goal (fl oz)<NumIn value={s.water.goalOz} onChange={v => v && saveIn('water', { goalOz: v })} /></label>
+        <label className="sub">Glass size (fl oz)<NumIn value={s.water.glassOz} onChange={v => v && saveIn('water', { glassOz: v })} /></label>
       </div>}
-      {!s.water.hideTip && <div className="banner" style={{ margin: '0 0 10px' }}><span style={{ flex: 1 }}>Water added here counts toward your total water nutrient target.</span><button className="ib" aria-label="Dismiss" onClick={() => saveSettings({ water: { ...s.water, hideTip: true } })}><Icon n="x" /></button></div>}
+      {!s.water.hideTip && <div className="banner" style={{ margin: '0 0 10px' }}><span style={{ flex: 1 }}>Water added here counts toward your total water nutrient target.</span><button className="ib" aria-label="Dismiss" onClick={() => saveIn('water', { hideTip: true })}><Icon n="x" /></button></div>}
       <div style={{ background: 'var(--deep)', borderRadius: 12, padding: 12 }}>
         <div className="between"><span><b>Total Water</b> <span className="muted">- {totalWater == null ? 'No Data' : `${fmt(totalWater / 1000)} L`}</span></span><span className="muted">{Math.round(((totalWater ?? 0) / target) * 100)}%</span></div>
         <Bar pct={(totalWater ?? 0) / target} color="var(--netCarbs)" />
@@ -282,7 +282,7 @@ export function BiometricScreen({ entry }: { entry?: Entry }) {
     if (!val) return
     if (entry) await db.entries.update(entry.id!, { bio: { type, value: val } })
     if (type === 'weight') { if (entry) await db.entries.delete(entry.id!); await logWeight(entry?.date ?? nav.date, val) }
-    else { if (!entry) await db.entries.add({ date: nav.date, time: Date.now(), group: 'Uncategorized', kind: 'bio', name: 'Body Fat', bio: { type, value: val } }); await saveSettings({ profile: { ...s.profile, bodyFat: val } }) }
+    else { if (!entry) await db.entries.add({ date: nav.date, time: Date.now(), group: 'Uncategorized', kind: 'bio', name: 'Body Fat', bio: { type, value: val } }); await saveIn('profile', { bodyFat: val }) }
     nav.pop(); nav.toast('Saved')
   }
   return <Page title={entry ? 'Edit Biometric' : 'Add Biometric'}>

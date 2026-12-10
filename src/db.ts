@@ -92,6 +92,16 @@ export async function saveSettings(patch: Partial<Settings>) {
     await db.kv.put({ key: 'settings', value: { ...cur, ...patch } })
   })
 }
+type Group = 'profile' | 'goal' | 'macros' | 'water' | 'fasting'
+/** Merges into one settings group using the stored value, not the screen's copy: on a phone, blurring one field and
+ *  tapping the next saves twice before React re-renders, and spreading the stale copy wiped the earlier save. */
+export async function saveIn<K extends Group>(key: K, patch: Partial<Settings[K]> | ((cur: Settings[K]) => Partial<Settings[K]>)) {
+  await db.transaction('rw', db.kv, async () => {
+    const all = (await db.kv.get('settings'))?.value ?? {}
+    const cur = { ...DEFAULTS[key], ...all[key] } as Settings[K]
+    await db.kv.put({ key: 'settings', value: { ...all, [key]: { ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) } } })
+  })
+}
 export function targetsOf(s: Settings): TargetSet { return allTargets(s.profile, s.goal, s.macros, s.overrides) }
 
 // ---------- dates ----------
@@ -137,8 +147,7 @@ export async function cacheFood(food: Food, used = false) {
 export async function logWeight(date: string, lb: number) {
   await db.entries.add({ date, time: Date.now(), group: 'Uncategorized', kind: 'bio', name: 'Weight', bio: { type: 'weight', value: lb } })
   const latest = (await db.entries.where('kind').equals('bio').toArray()).filter(e => e.bio?.type === 'weight').sort((a, b) => b.date.localeCompare(a.date) || b.time - a.time)[0]
-  const s = await getSettings()
-  if (latest) await saveSettings({ profile: { ...s.profile, weightLb: latest.bio!.value } })
+  if (latest) await saveIn('profile', { weightLb: latest.bio!.value })
 }
 
 export async function setWater(date: string, oz: number) {

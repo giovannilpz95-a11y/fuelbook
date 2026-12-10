@@ -4,6 +4,7 @@ import { db, addDays, dayTotals, saveSettings, targetsOf, today, useSettings, ty
 import { expenditure, forecastDate, nutritionScore } from './calc'
 import { GROUPS, NBY, NUTRIENTS, fmt, type Nut } from './nutrients'
 import { Bar, BarChart, Icon, LineChart, MacroBar, Page, Ring, Seg, useNav } from './ui'
+import { NutrientList } from './Search'
 import { HighlightGrid } from './Diary'
 import { BiometricScreen } from './Diary'
 import { FastingScreen } from './Fasting'
@@ -232,16 +233,7 @@ function ReportBody({ from: f0, to: t0 }: { from?: string; to?: string }) {
       <div className="between"><b>All Targets</b><span>{Math.round(nutritionScore(avg, t.ranges, keys) * 100)}%</span></div><Bar pct={nutritionScore(avg, t.ranges, keys)} color="var(--accent)" />
       {GROUPS.filter(g => g !== 'General').map(g => { const v = nutritionScore(avg, t.ranges, keys.filter(k => NBY[k]?.group === g)); return <div key={g} style={{ marginTop: 10 }}><div className="between"><span>{g}</span><span className="sub">{Math.round(v * 100)}%</span></div><Bar pct={v} color="var(--link)" /></div> })}
     </>)}
-    {card('Complete Nutrient Summary', GROUPS.map(g => <div key={g}><h3>{g}</h3>
-      {NUTRIENTS.filter(d => d.group === g).map(d => {
-        const rg = t.ranges[d.id], tg = rg?.min ?? rg?.max, v = avg[d.id]
-        const over = rg?.max != null && (v ?? 0) > rg.max
-        return <div key={d.id} style={{ padding: '6px 0', paddingLeft: (d.indent ?? 0) * 12 }}>
-          <div className="between"><span>{d.name}{d.id === 'energy' ? ' (Consumed)' : ''} <span className="tiny">{v == null ? '- No Data' : `- ${fmt(v, d.unit)}`}</span></span><span className={'tiny' + (over ? ' danger' : '')}>{tg ? `${Math.round(((v ?? 0) / tg) * 100)}%` : fmt(v ?? 0, d.unit)}</span></div>
-          {tg ? <Bar pct={(v ?? 0) / tg} color={over ? 'var(--danger)' : 'var(--protein)'} /> : null}
-        </div>
-      })}
-    </div>))}
+    {card('Complete Nutrient Summary', <NutrientList n={avg} ranges={t.ranges} />)}
     <div style={{ height: 16 }} />
   </>
 }

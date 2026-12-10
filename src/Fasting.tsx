@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, getSettings, saveSettings, useSettings, type Fast } from './db'
+import { db, getSettings, saveIn, useSettings, type Fast } from './db'
 import { Bar, NumRow, Page, Ring, Seg, ToggleRow, Icon } from './ui'
 
 export const activeFast = () => db.fasts.filter(f => !f.end).first()
@@ -32,7 +32,7 @@ export async function checkScheduledFast() {
 export function FastingScreen() {
   const s = useSettings()
   const f = s.fasting
-  const set = (p: Partial<typeof f>) => saveSettings({ fasting: { ...f, ...p } })
+  const set = (p: Partial<typeof f>) => saveIn('fasting', p)
   const fasts = useLiveQuery(() => db.fasts.orderBy('start').reverse().toArray(), []) ?? []
   const cur = fasts.find(x => !x.end)
   const done = fasts.filter(x => x.end)

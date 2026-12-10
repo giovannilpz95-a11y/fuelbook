@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { db, DEFAULTS, exportBackup, importBackup, logWeight, saveSettings, targetsOf, today, useSettings, wIn, wOut, wU, type DashCard, type Settings, type SummaryPage } from './db'
+import { db, DEFAULTS, saveIn, exportBackup, importBackup, logWeight, saveSettings, targetsOf, today, useSettings, wIn, wOut, wU, type DashCard, type Settings, type SummaryPage } from './db'
 import { ACTIVITY, bmi, bmr, expenditure, energyTarget, forecastDate, dri, profileReady, FALLBACK_KCAL, type Activity } from './calc'
 import { GROUPS, NUTRIENTS, fmt } from './nutrients'
 import { Icon, NumIn, NumRow, Page, Ring, Row, Seg, Toggle, ToggleRow, useNav } from './ui'
@@ -26,7 +26,7 @@ export function MoreTab() {
 function ProfileScreen() {
   const s = useSettings()
   const p = s.profile
-  const set = (patch: Partial<typeof p>) => saveSettings({ profile: { ...p, ...patch } })
+  const set = (patch: Partial<typeof p>) => saveIn('profile', patch)
   const ft = Math.floor(p.heightIn / 12), inch = +(p.heightIn - ft * 12).toFixed(1)
   const hasH = p.heightIn > 0
   return <Page title="Profile">
@@ -38,8 +38,8 @@ function ProfileScreen() {
       {s.units === 'metric'
         ? <NumRow label="Height" value={hasH ? Math.round(p.heightIn * 2.54) : undefined} onChange={v => v && set({ heightIn: v / 2.54 })} unit="cm" />
         : <div className="input-row"><label>Height</label>
-          <NumIn className="narrow" value={hasH ? ft : undefined} onChange={v => v != null && set({ heightIn: v * 12 + (hasH ? inch : 0) })} /><span className="sub">ft</span>
-          <NumIn className="narrow" value={hasH ? inch : undefined} onChange={v => v != null && set({ heightIn: (hasH ? ft : 0) * 12 + v })} /><span className="sub">in</span></div>}
+          <NumIn className="narrow" value={hasH ? ft : undefined} onChange={v => v != null && saveIn('profile', c => ({ heightIn: v * 12 + (c.heightIn > 0 ? c.heightIn % 12 : 0) }))} /><span className="sub">ft</span>
+          <NumIn className="narrow" value={hasH ? inch : undefined} onChange={v => v != null && saveIn('profile', c => ({ heightIn: Math.floor(c.heightIn / 12) * 12 + v }))} /><span className="sub">in</span></div>}
       <Row label="Body Mass Index (BMI)" value={fmt(bmi(p))} />
       <NumRow label="Body Fat" sub="Optional · enables Katch-McArdle" value={p.bodyFat} onChange={v => set({ bodyFat: v })} unit="%" />
     </div>
@@ -79,9 +79,9 @@ function WeightGoalScreen() {
     <h3 style={{ padding: '0 14px' }}>Settings</h3>
     <div className="card flush">
       <NumRow label="Current Weight" value={p.weightLb ? +wOut(p.weightLb, s).toFixed(1) : undefined} onChange={v => v && logWeight(today(), wIn(v, s))} unit={wU(s)} />
-      <NumRow label="Weight Goal" value={g.goalLb ? +wOut(g.goalLb, s).toFixed(1) : undefined} onChange={v => v && saveSettings({ goal: { ...g, goalLb: wIn(v, s) } })} unit={wU(s)} />
+      <NumRow label="Weight Goal" value={g.goalLb ? +wOut(g.goalLb, s).toFixed(1) : undefined} onChange={v => v && saveIn('goal', { goalLb: wIn(v, s) })} unit={wU(s)} />
       <div className="input-row"><label>Goal Rate</label>
-        <select value={cur} onChange={e => { const r = RATES.find(x => x[0] === e.target.value)!; saveSettings({ goal: { ...g, rateLb: r[1] } }) }}>{RATES.map(r => <option key={r[0]} value={r[0]}>{r[2]}</option>)}</select></div>
+        <select value={cur} onChange={e => { const r = RATES.find(x => x[0] === e.target.value)!; saveIn('goal', { rateLb: r[1] }) }}>{RATES.map(r => <option key={r[0]} value={r[0]}>{r[2]}</option>)}</select></div>
       <Row label="Energy Target" value={`${fmt(t)} kcal`} />
     </div>
     {wrongWay ? <div className="banner"><span>Your goal weight is {lose ? 'below' : 'above'} your current weight, so the rate is applied as {lose ? 'a loss' : 'a gain'}.</span></div> : null}
@@ -93,7 +93,7 @@ function WeightGoalScreen() {
 function MacroScreen() {
   const s = useSettings()
   const m = s.macros
-  const set = (patch: Partial<typeof m>) => saveSettings({ macros: { ...m, ...patch } })
+  const set = (patch: Partial<typeof m>) => saveIn('macros', patch)
   const t = targetsOf(s)
   const [breakdown, setBreakdown] = useState(false)
   const ex = expenditure(s.profile, s.goal)
@@ -110,7 +110,7 @@ function MacroScreen() {
         <div className="between"><span>Weight goal adjustment</span><span>{fmt(t.energy - ex.bmr - ex.activity)} kcal</span></div>
       </div>}
     </div>
-    <div className="card flush"><NumRow label="Manual energy target" sub="Leave blank to use your weight goal" value={s.goal.energyOverride} onChange={v => saveSettings({ goal: { ...s.goal, energyOverride: v || undefined } })} unit="kcal" /></div>
+    <div className="card flush"><NumRow label="Manual energy target" sub="Leave blank to use your weight goal" value={s.goal.energyOverride} onChange={v => saveIn('goal', { energyOverride: v || undefined })} unit="kcal" /></div>
     <h3 style={{ padding: '0 14px' }}>Macro Targets</h3>
     <div className="card"><div className="sub" style={{ marginBottom: 6 }}>Set macros using</div><Seg value={m.mode} options={[['ratios', 'Ratios'], ['fixed', 'Fixed'], ['keto', 'Keto']]} onChange={v => set({ mode: v })} /></div>
     <div className="card flush">
@@ -144,13 +144,13 @@ function ExpenditureScreen() {
   return <Page title="Energy Expenditure">
     <h3 style={{ padding: '0 14px' }}>Baseline Expenditure</h3>
     <div className="card flush">
-      <div className="input-row"><label>Baseline Activity Level</label><select value={g.activity} onChange={e => saveSettings({ goal: { ...g, activity: e.target.value as Activity } })}>{Object.entries(ACTIVITY).map(([k, [n, mult]]) => <option key={k} value={k}>{n} (×{mult})</option>)}</select></div>
+      <div className="input-row"><label>Baseline Activity Level</label><select value={g.activity} onChange={e => saveIn('goal', { activity: e.target.value as Activity })}>{Object.entries(ACTIVITY).map(([k, [n, mult]]) => <option key={k} value={k}>{n} (×{mult})</option>)}</select></div>
       <Row label="Adjusted Baseline Activity" value={`${fmt(ex.activity)} kcal`} />
-      <div className="input-row"><label>Basal Metabolic Rate (BMR)</label><select value={g.bmr} onChange={e => saveSettings({ goal: { ...g, bmr: e.target.value as 'mifflin' | 'katch' } })}><option value="mifflin">Mifflin-St Jeor</option><option value="katch" disabled={s.profile.bodyFat == null}>Katch-McArdle{s.profile.bodyFat == null ? ' (set body fat)' : ''}</option></select></div>
+      <div className="input-row"><label>Basal Metabolic Rate (BMR)</label><select value={g.bmr} onChange={e => saveIn('goal', { bmr: e.target.value as 'mifflin' | 'katch' })}><option value="mifflin">Mifflin-St Jeor</option><option value="katch" disabled={s.profile.bodyFat == null}>Katch-McArdle{s.profile.bodyFat == null ? ' (set body fat)' : ''}</option></select></div>
       <Row label="BMR" value={`${fmt(ex.bmr)} kcal`} />
     </div>
     <h3 style={{ padding: '0 14px' }}>Customized Expenditure</h3>
-    <div className="card flush"><ToggleRow label="Thermic Effect of Food (TEF)" sub="Adds 10% of the calories you eat to expenditure" on={g.tef} onChange={v => saveSettings({ goal: { ...g, tef: v } })} /></div>
+    <div className="card flush"><ToggleRow label="Thermic Effect of Food (TEF)" sub="Adds 10% of the calories you eat to expenditure" on={g.tef} onChange={v => saveIn('goal', { tef: v })} /></div>
     <h3 style={{ padding: '0 14px' }}>Expenditure Overview</h3>
     <div className="card"><div className="between"><b>Expenditure</b><Ring pct={1} color="var(--fat)" size={90}><b>{Math.round(ex.total)}</b><div className="tiny">kcal</div></Ring></div>
       <div className="between"><span>BMR</span><span className="sub">{fmt(ex.bmr)} kcal · {Math.round((ex.bmr / ex.total) * 100)}%</span></div>

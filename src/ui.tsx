@@ -99,9 +99,11 @@ export function Bar({ pct, color, preview }: { pct: number; color: string; previ
   </div>
 }
 export function MacroBar({ name, value, target, unit, color, right, preview }: { name: string; value: number; target: number; unit: string; color: string; right?: 'remaining' | 'target' | 'pct'; preview?: number }) {
-  const r = right === 'pct' ? `${Math.round((value / (target || 1)) * 100)}%` : right === 'target' ? `${fmt(target)} ${unit}` : `${fmt(target - value)} ${unit}`
+  // with a preview (a food about to be logged) the numbers show the day after adding it, and the right side what this serving is of the target
+  const shown = value + (preview ?? 0)
+  const r = preview != null ? `+${Math.round((preview / (target || 1)) * 100)}%` : right === 'pct' ? `${Math.round((value / (target || 1)) * 100)}%` : right === 'target' ? `${fmt(target)} ${unit}` : `${fmt(target - value)} ${unit}`
   return <div className="macro">
-    <div className="between"><span><b>{name}</b> <span className="muted">- {fmt(value)} / {fmt(target)} {unit}</span></span><b>{r}</b></div>
+    <div className="between"><span><b>{name}</b> <span className="muted">- {fmt(shown)} / {fmt(target)} {unit}</span></span><b>{r}</b></div>
     <Bar pct={target ? value / target : 0} color={color} preview={preview != null && target ? preview / target : undefined} />
   </div>
 }

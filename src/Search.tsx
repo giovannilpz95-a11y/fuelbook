@@ -4,7 +4,7 @@ import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { db, cacheFood, dayTotals, logFood, logMeal, targetsOf, useSettings, MEAL_GROUPS, type Entry, type Food, type Meal, type MealGroup } from './db'
 import { searchUSDA, searchBranded, lookupBarcode, matchLocal, unitOptions, SOURCE_TAG } from './fooddata'
 import { GROUPS, NUTRIENTS, amt, derive, fmt, scale, sum, type Nut } from './nutrients'
-import { Icon, NumIn, Page, useNav } from './ui'
+import { Bar, Icon, NumIn, Page, useNav } from './ui'
 import { MacroPage } from './Diary'
 import { FastFoodHome } from './FastFood'
 import { activeFast, stopFast } from './Fasting'
@@ -164,10 +164,11 @@ export function NutrientList({ n, ranges }: { n: Nut; ranges: Record<string, { m
   return <>{GROUPS.map(g => <div key={g}>
     <h3>{g}</h3>
     {NUTRIENTS.filter(d => d.group === g).map(d => {
-      const t = ranges[d.id]?.min ?? ranges[d.id]?.max
-      return <div key={d.id} className="between" style={{ padding: '5px 0', paddingLeft: (d.indent ?? 0) * 12, borderBottom: '1px solid var(--line)' }}>
-        <span>{d.name} <span className="tiny">{n[d.id] == null ? '- No Data' : ''}</span></span>
-        <span className="sub">{n[d.id] != null && fmt(n[d.id], d.unit)}{t ? ` · ${Math.round(((n[d.id] ?? 0) / t) * 100)}%` : ''}</span>
+      const rg = ranges[d.id], tg = rg?.min ?? rg?.max, v = n[d.id]
+      const over = rg?.max != null && (v ?? 0) > rg.max
+      return <div key={d.id} style={{ padding: '6px 0', paddingLeft: (d.indent ?? 0) * 12 }}>
+        <div className="between"><span>{d.name}{d.id === 'energy' ? ' (Consumed)' : ''} <span className="tiny">{v == null ? '- No Data' : `- ${fmt(v, d.unit)}${tg ? ` / ${fmt(tg, d.unit)}` : ''}`}</span></span><span className={'tiny' + (over ? ' danger' : '')}>{tg ? `${Math.round(((v ?? 0) / tg) * 100)}%` : fmt(v ?? 0, d.unit)}</span></div>
+        {tg ? <Bar pct={(v ?? 0) / tg} color={over ? 'var(--danger)' : 'var(--protein)'} /> : null}
       </div>
     })}
   </div>)}</>
