@@ -17,6 +17,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {
         expect(src.has(z.nSrc) && src.has(z.priceSrc), `${it.id}/${z.id} sources`).toBe(true)
         for (const k of ['cal', 'pro', 'fat', 'carb'] as const) expect(typeof z.n[k], `${it.id}/${z.id}.${k}`).toBe('number')
       }
+      if (it.img) expect(it.img, `${it.id} img`).toMatch(/^https:\/\//)
       for (const g of it.groups ?? []) {
         if (g.required && g.max === 1) expect(g.options.filter(o => o.default).length, `${it.id}/${g.id} default`).toBe(1)
         for (const o of g.options) if (o.nSrc) expect(src.has(o.nSrc), `${it.id}/${o.id} nSrc`).toBe(true)
@@ -32,3 +33,11 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {
     }
   })
 }
+
+test('food pictures', async () => {
+  const { pic } = await import('./ff')
+  const cases: [string, string, string][] = [['Double Meat Whataburger®', 'entree', '🍔'], ['Dr Pepper®', 'drink', '🥤'], ['Pepper Jack Cheese', 'other', '🧀'],
+    ['Potato Bun', 'other', '🍞'], ['Chicken Noodle Soup', 'side', '🍲'], ['Hash Brown Scramble Burrito', 'breakfast', '🌯'], ['Waffle Potato Fries', 'side', '🍟'],
+    ['Chocolate Shake', 'drink', '🍦'], ['Creamy Pepper', 'sauce', '🫙'], ['Apple Pie', 'dessert', '🥧'], ['Chick-fil-A Nuggets', 'entree', '🍗'], ['Tomato', 'other', '🍅']]
+  for (const [n, t, e] of cases) expect(pic(n, t), n).toBe(e)
+})

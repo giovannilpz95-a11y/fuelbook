@@ -5,7 +5,7 @@ export interface FFN {
   fib?: number; sug?: number; add?: number
 }
 
-export interface FFSource { id: string; name: string; url: string; accessed: string; type: 'nutrition' | 'price' | 'estimate'; note?: string }
+export interface FFSource { id: string; name: string; url: string; accessed: string; type: 'nutrition' | 'price' | 'estimate' | 'image'; note?: string }
 
 export interface FFOption {
   id: string
@@ -47,6 +47,7 @@ export interface FFItem {
   groups?: FFGroup[]
   combo?: FFCombo
   note?: string
+  img?: string            // photo URL on the chain's own server (loaded, never copied)
 }
 
 export interface FFChain {

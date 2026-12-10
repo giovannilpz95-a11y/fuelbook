@@ -21,6 +21,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,json,webmanifest}'],
+        // menu photos stay on the chains' servers; the phone keeps a copy after first view so they show offline
+        runtimeCaching: [{ urlPattern: ({ url }) => ['wbimageserver.whataburger.com', 'www.chick-fil-a.com'].includes(url.hostname), handler: 'CacheFirst', options: { cacheName: 'menu-photos', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } } }],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
     }),

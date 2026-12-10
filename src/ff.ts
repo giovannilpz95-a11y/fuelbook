@@ -107,3 +107,31 @@ export function toNut(n: FFN): Nut {
 export function orderFood(chainName: string, name: string, n: FFN, id: string): Food {
   return { id, name, source: 'Fast Food', base: 1, noGrams: true, nutrients: toNut(n), servings: [{ label: '1 order', g: 1 }], chain: chainName, tag: `Fast Food · ${chainName}` }
 }
+
+// ---------- pictures ----------
+// shortcut: emoji stand in for food photos (the chains' photos are theirs to use); swap for real images if you add your own.
+const PICS: [RegExp, string][] = [
+  [/shake|malt|sundae|cone|ice cream|frosted|float/, '🍦'], [/coffee|latte|mocha|cappuccino|espresso|cold brew/, '☕'],
+  [/lemonade/, '🍋'], [/\btea\b|sunjoy/, '🍵'], [/juice/, '🧃'], [/\bmilk\b/, '🥛'], [/water/, '💧'],
+  [/coke|coca|cola|sprite|dr\.? pepper|fanta|barq|root beer|powerade|hi-c|soda|mello|punch/, '🥤'],
+  [/burrito|taquito|wrap/, '🌯'], [/taco|quesadilla/, '🌮'], [/soup/, '🍲'], [/salad|kale/, '🥗'],
+  [/fries|\bfry\b/, '🍟'], [/onion ring/, '🧅'], [/\bbuns?\b|bread|toast/, '🍞'], [/hash brown|potato|chips/, '🥔'],
+  [/\bmac\b/, '🧀'], [/pancake/, '🥞'], [/biscuit|croissant|muffin|bagel|minis|cinnamon/, '🥐'], [/grilled cheese/, '🥪'],
+  [/burger|sandwich|club|melt|whatachick|deluxe|\bjr\b/, '🍔'], [/tortilla strip|granola|\bnuts?\b|crumb|pepita/, '🥜'],
+  [/nugget|strip|tender|wing|chicken|filet/, '🍗'], [/cookie/, '🍪'], [/\bpies?\b/, '🥧'], [/brownie|chocolate/, '🍫'], [/cake/, '🍰'],
+  [/fruit|berr/, '🍓'], [/apple/, '🍎'], [/bacon/, '🥓'], [/sausage/, '🌭'], [/\begg/, '🍳'], [/beef|meat|patty/, '🥩'], [/cheese/, '🧀'],
+  [/tomato/, '🍅'], [/lettuce|greens|spinach/, '🥬'], [/pickle/, '🥒'], [/onion/, '🧅'], [/jalape|pepper|chili/, '🌶️'], [/avocado|guac/, '🥑'],
+  [/honey/, '🍯'], [/butter/, '🧈'], [/sugar|salt/, '🧂'], [/cream\b|half & half/, '🥛'], [/ketchup|mustard|mayo|sauce|ranch|dressing|bbq|vinaigrette|gravy/, '🫙'],
+]
+const FALLBACK: Record<string, string> = { entree: '🍔', side: '🍟', drink: '🥤', sauce: '🫙', dessert: '🍪', breakfast: '🍳' }
+export function pic(name: string, type = 'other'): string {
+  const n = name.toLowerCase()
+  if (type === 'sauce') return /honey/.test(n) ? '🍯' : '🫙'
+  return PICS.find(([re]) => re.test(n))?.[1] ?? FALLBACK[type] ?? '🍽️'
+}
+const CATS: [RegExp, string][] = [[/breakfast/, '🍳'], [/burger/, '🍔'], [/chicken|entr/, '🍗'], [/kid/, '🧒'], [/side/, '🍟'], [/salad/, '🥗'],
+  [/dessert|treat|snack/, '🍪'], [/coffee/, '☕'], [/drink|beverage|shake/, '🥤'], [/sauce|dressing/, '🫙'], [/favorite|limited|deal/, '⭐']]
+export function catPic(chain: FFChain, id: string, name: string): string {
+  const it = chain.items.find(i => i.category === id)
+  return CATS.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? (it ? pic(it.name, it.type) : '🍽️')
+}

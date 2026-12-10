@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, cacheFood, logFood, saveSettings, targetsOf, totalsFor, useSettings, MEAL_GROUPS, type Ingredient, type Meal, type MealGroup, type Settings } from './db'
-import { CHAINS, METRIC_LABEL, calcItem, comboOK, defaultItem, loadChain, loadReady, metricOf, metrics, orderFood, priceKey, sumCalcs, toNut, type Calc, type MetricKey, type Order, type OrderItem } from './ff'
-import type { FFChain, FFItem, FFN } from './fftypes'
+import { CHAINS, METRIC_LABEL, calcItem, catPic, comboOK, pic, defaultItem, loadChain, loadReady, metricOf, metrics, orderFood, priceKey, sumCalcs, toNut, type Calc, type MetricKey, type Order, type OrderItem } from './ff'
+import type { FFChain, FFComboChoice, FFGroup, FFItem, FFN, FFOption } from './fftypes'
 import { fmt, type Nut } from './nutrients'
-import { Icon, NumIn, Page, Seg, SwipeRow, Toggle, useNav } from './ui'
+import { Icon, NumIn, Page, Seg, SwipeRow, useNav } from './ui'
 import { MacroPage } from './Diary'
 import { askStopFast } from './Search'
 
@@ -55,31 +55,71 @@ function CartBar() {
     <span><b>My Order · {cart.items.length}</b> <span className="sub">{fmt(t.n.cal)} cal · {fmt(t.n.pro)} g protein</span></span><b>{$(t.price)} ›</b></button></div>
 }
 
-// ---------- menu ----------
+// ---------- menu (laid out like a chain's ordering app) ----------
+const extra = (p: number) => (p ? `${$(p)} Extra` : 'No Extra Charge')
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}`
+const short = (s: string) => s.replace(/\s*\(.*?\)/g, '')
+
+function Pic({ emoji, img, cls = '' }: { emoji: string; img?: string; cls?: string }) {
+  const [bad, setBad] = useState(false)
+  return <span className={'pic ' + cls + (img && !bad ? ' photo' : '')}>{img && !bad ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : emoji}</span>
+}
+const catImg = (chain: FFChain, cat: string) => chain.items.find(i => i.category === cat && i.img)?.img
+
+function Tile({ emoji, img, name, detail, on, off, onClick, corner, children }: { emoji: string; img?: string; name: string; detail?: React.ReactNode; on?: boolean; off?: boolean; onClick?: () => void; corner?: React.ReactNode; children?: React.ReactNode }) {
+  return <div className={'tile' + (on ? ' on' : '') + (off ? ' off' : '')} role="button" tabIndex={0} aria-pressed={on} onClick={onClick} onKeyDown={e => e.key === 'Enter' && onClick?.()}>
+    {on && <span className="chk" aria-hidden>✓</span>}{corner}
+    <Pic emoji={emoji} img={img} /><span className="nm">{name}</span>{detail && <span className="dt">{detail}</span>}{children}
+  </div>
+}
+function Step3({ label, onDec, onInc }: { label: React.ReactNode; onDec?: () => void; onInc?: () => void }) {
+  return <div className="step3" onClick={e => e.stopPropagation()}>
+    <button aria-label="Less" disabled={!onDec} onClick={onDec}>−</button><span>{label}</span><button aria-label="More" disabled={!onInc} onClick={onInc}>+</button></div>
+}
+const Sect = ({ title, sub }: { title: string; sub?: string }) => <div className="sect"><b>{title}</b>{sub && <div className="sub">{sub}</div>}</div>
+
 function ChainMenu({ chainId }: { chainId: string }) {
   const nav = useNav()
-  const s = useSettings()
   const [chain, setChain] = useState<FFChain | null>(null)
-  const [cat, setCat] = useState<string>('')
   const [q, setQ] = useState('')
-  useEffect(() => { loadChain(chainId).then(c => { setChain(c); setCat(c?.categories[0]?.id ?? '') }) }, [chainId])
+  useEffect(() => { loadChain(chainId).then(setChain) }, [chainId])
   if (!chain) return <Page title="Loading…"><div className="empty">Loading menu…</div></Page>
-  const items = chain.items.filter(i => (q ? i.name.toLowerCase().includes(q.toLowerCase()) : i.category === cat))
+  const hits = q ? chain.items.filter(i => i.name.toLowerCase().includes(q.toLowerCase())) : []
   return <><Page title={chain.name} right={<button className="ib" aria-label="Edit prices" onClick={() => nav.push(<BulkPrices chain={chain} />)}><Icon n="edit" /></button>}>
-    <div className="pad" style={{ paddingBottom: 0 }}><input placeholder={`Search ${chain.name}`} value={q} onChange={e => setQ(e.target.value)} /></div>
-    {!q && <div className="chips">{chain.categories.map(c => <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>{c.name}</button>)}</div>}
-    <div className="card flush">{items.map(it => {
-      const c = calcItem(chain, defaultItem(chain, it), s.ffPrices)!
-      return <button key={it.id} className="result" onClick={() => nav.push(<ItemBuilder chain={chain} oi={defaultItem(chain, it)} />)}>
-        <div style={{ flex: 1, minWidth: 0 }}><div className="name">{it.name}</div><div className="sub">{fmt(c.n.cal)} cal · {fmt(c.n.pro)} g protein{it.combo ? ' · meal available' : ''}</div></div>
-        <div style={{ textAlign: 'right' }}><b>{$(c.price)}</b>{c.edited ? <div><span className="tag edited">edited</span></div> : <div className="tiny">est.</div>}</div>
-      </button>
-    })}</div>
+    <div className="pad"><input type="search" placeholder="Search the menu" value={q} onChange={e => setQ(e.target.value)} /></div>
+    {q ? <ItemGrid chain={chain} items={hits} />
+      : <div className="grid2">{chain.categories.map(c => <Tile key={c.id} emoji={catPic(chain, c.id, c.name)} img={catImg(chain, c.id)} name={c.name} onClick={() => nav.push(<CategoryScreen chain={chain} cat={c.id} />)} />)}</div>}
     <div className="pad tiny">Prices: {chain.priceArea} · updated {chain.updated}. {NOTE}</div>
   </Page><CartBar /></>
 }
 
+function CategoryScreen({ chain, cat: first }: { chain: FFChain; cat: string }) {
+  const [cat, setCat] = useState(first)
+  const on = useRef<HTMLButtonElement>(null)
+  useEffect(() => { on.current?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [cat])
+  return <><Page title={chain.categories.find(c => c.id === cat)?.name ?? chain.name}>
+    <div className="strip">{chain.categories.map(c => <button key={c.id} ref={c.id === cat ? on : undefined} className={c.id === cat ? 'on' : ''} onClick={() => setCat(c.id)}>
+      <Pic emoji={catPic(chain, c.id, c.name)} img={catImg(chain, c.id)} />{c.name}</button>)}</div>
+    <ItemGrid chain={chain} items={chain.items.filter(i => i.category === cat)} />
+  </Page><CartBar /></>
+}
+
+function ItemGrid({ chain, items }: { chain: FFChain; items: FFItem[] }) {
+  const nav = useNav()
+  const s = useSettings()
+  if (!items.length) return <div className="empty">No items found</div>
+  return <div className="grid2">{items.map(it => {
+    const c = calcItem(chain, defaultItem(chain, it), s.ffPrices)!
+    // opens as a meal when one exists, like the chains' own apps
+    return <Tile key={it.id} emoji={pic(it.name, it.type)} img={it.img} name={it.name} detail={<>{$(c.price)} · {fmt(c.n.cal)} cal{c.edited && <> · <span className="tag edited">edited</span></>}</>}
+      onClick={() => nav.push(<ItemBuilder chain={chain} oi={defaultItem(chain, it, undefined, true)} />)} />
+  })}</div>
+}
+
 // ---------- item builder ----------
+const isLevel = (g: FFGroup) => g.max === 1 && g.options.length > 1 && g.options.every(o => /^(no|light|regular|extra)\b/i.test(o.name))
+const isSauce = (g: FFGroup) => /sauce|dressing|dip/i.test(g.name)
+
 export function ItemBuilder({ chain, oi: init, onSave }: { chain: FFChain; oi: OrderItem; onSave?: (o: OrderItem) => void }) {
   const nav = useNav()
   const s = useSettings()
@@ -87,45 +127,105 @@ export function ItemBuilder({ chain, oi: init, onSave }: { chain: FFChain; oi: O
   const [oi, setOi] = useState<OrderItem>(init)
   const it = chain.items.find(i => i.id === oi.item)!
   const c = calcItem(chain, oi, s.ffPrices)!
-  const setQty = (g: string, o: string, q: number) => setOi(x => ({ ...x, sel: { ...x.sel, [g]: { ...x.sel[g], [o]: Math.max(0, q) } } }))
-  const choice = (list: { item: string; size: string; upcharge: number }[], val: string, set: (v: string) => void) =>
-    <select value={val} onChange={e => set(e.target.value)}>{list.map(ch => { const ci = chain.items.find(i => i.id === ch.item), cs = ci?.sizes.find(z => z.id === ch.size); return <option key={`${ch.item}:${ch.size}`} value={`${ch.item}:${ch.size}`}>{cs && cs.name !== 'Regular' ? cs.name + ' ' : ''}{ci?.name ?? ch.item}{ch.upcharge ? ` (+${$(ch.upcharge)})` : ''} · {cs?.n.cal ?? '?'} cal</option> })}</select>
+  const m = metrics(c.price, c.n)
+  const P = (o: FFOption) => s.ffPrices[priceKey(chain.id, it.id, o.id)] ?? o.price ?? 0
+  const setSel = (g: string, v: Record<string, number>) => setOi(x => ({ ...x, sel: { ...x.sel, [g]: v } }))
+  const combo = it.combo
+  const meal = !!oi.combo && comboOK(it, oi.size)
+  const mealName = combo?.name && combo.name.length <= 14 ? combo.name : 'Meal'
+  const look = (key: string) => { const [ci, cs] = key.split(':'); const item = chain.items.find(i => i.id === ci); return { item, size: item?.sizes.find(z => z.id === cs) } }
   const save = () => {
     if (onSave) { onSave(oi); nav.pop(); return }
     setCart({ ...cart, items: [...cart.items, oi] }); nav.pop(); nav.toast(`Added ${it.name}`)
   }
+  const pickRow = (label: string, key: string, list: FFComboChoice[], set: (v: string) => void) => {
+    const { item, size } = look(key)
+    const up = list.find(ch => `${ch.item}:${ch.size}` === key)?.upcharge ?? 0
+    return <button className="row tap" onClick={() => nav.push(<ComboPicker chain={chain} title={label} list={list} value={key} onPick={set} />)}>
+      <Pic cls="sm" emoji={pic(item?.name ?? '', item?.type)} img={item?.img} />
+      <div className="grow"><div className="sub">{label}</div><b>{size && size.name !== 'Regular' ? short(size.name) + ' ' : ''}{item?.name ?? key}</b><div className="tiny">{extra(up)}, {size?.n.cal ?? '?'} Cal</div></div>
+      <Icon n="chevR" size={18} /></button>
+  }
+  const groups = it.groups ?? []
   return <>
-    <Page title={it.name}>
-      {it.note && <div className="pad sub">{it.note}</div>}
-      {it.sizes.length > 1 && <div className="card"><b>Size</b><div className="chips" style={{ padding: '8px 0 0', flexWrap: 'wrap' }}>{it.sizes.map(z => <button key={z.id} className={'chip' + (oi.size === z.id ? ' on' : '')} onClick={() => setOi(x => ({ ...x, size: z.id, combo: comboOK(it, z.id) ? x.combo : undefined }))}>{z.name} · {z.n.cal} cal</button>)}</div></div>}
-      {it.combo && comboOK(it, oi.size) && <div className="card">
-        <div className="between"><b>Make it a {it.combo.name ?? 'Meal'}</b><Toggle label="Make it a meal" on={!!oi.combo} onChange={v => setOi(x => ({ ...x, combo: v ? { side: it.combo!.side.default, drink: it.combo!.drink.default } : undefined }))} /></div>
-        {oi.combo && <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-          <label className="sub">Side{choice(it.combo.side.choices, oi.combo.side, v => setOi(x => ({ ...x, combo: { ...x.combo!, side: v } })))}</label>
-          <label className="sub">Drink{choice(it.combo.drink.choices, oi.combo.drink, v => setOi(x => ({ ...x, combo: { ...x.combo!, drink: v } })))}</label>
-        </div>}
-      </div>}
-      {(it.groups ?? []).map(g => {
-        const single = g.max === 1
-        return <div className="card flush" key={g.id}>
-          <div className="pad between" style={{ paddingBottom: 6 }}><b>{g.name}</b><span className="tiny">{g.required ? 'Required' : 'Optional'}{g.max > 1 ? ` · up to ${g.max}` : ''}</span></div>
-          {g.options.map(o => {
-            const q = oi.sel[g.id]?.[o.id] ?? 0
-            const info = <div style={{ flex: 1 }}><div>{o.name}{o.nSrc === 'est' && <span className="tag est" style={{ marginLeft: 6 }}>est.</span>}</div>
-              <div className="tiny">{[o.n?.cal ? `${o.n.cal > 0 ? '+' : ''}${fmt(o.n.cal)} cal` : '', o.n?.pro ? `${o.n.pro > 0 ? '+' : ''}${fmt(o.n.pro)} g protein` : '', o.price ? `+${$(s.ffPrices[priceKey(chain.id, it.id, o.id)] ?? o.price)}` : ''].filter(Boolean).join(' · ')}</div></div>
-            if ((o.maxQty ?? 1) > 1) return <div key={o.id} className="opt">{info}<div className="stepper"><button aria-label="Less" onClick={() => setQty(g.id, o.id, q - 1)}>−</button><b>{q}</b><button aria-label="More" onClick={() => setQty(g.id, o.id, Math.min(o.maxQty!, q + 1))}>+</button></div></div>
-            return <button key={o.id} className={'opt' + (q ? ' on' : '')} onClick={() => {
-              if (single) setOi(x => ({ ...x, sel: { ...x.sel, [g.id]: { [o.id]: g.required ? 1 : q ? 0 : 1 } } }))
-              else setQty(g.id, o.id, q ? 0 : 1)
-            }}><span className={single ? 'radio' : 'box'}>{!single && q ? <Icon n="check" size={16} /> : null}</span>{info}</button>
-          })}
-        </div>
+    <Page title={meal ? 'Build Your Meal' : 'Customize'}>
+      <div className="hero">
+        <div className="pics"><Pic cls="lg" emoji={pic(it.name, it.type)} img={it.img} />
+          {meal && <><Pic emoji={pic(look(oi.combo!.side).item?.name ?? '', 'side')} img={look(oi.combo!.side).item?.img} /><Pic emoji={pic(look(oi.combo!.drink).item?.name ?? '', 'drink')} img={look(oi.combo!.drink).item?.img} /></>}</div>
+        <div className="nm">{it.name}{meal && <><br />{combo!.name ?? 'Meal'}</>}</div>
+        <div className="dt">{$(c.price)} | {fmt(c.n.cal)} Cal{c.est && <span className="tag est" style={{ marginLeft: 6 }}>est.</span>}</div>
+      </div>
+      {combo && it.sizes.some(z => comboOK(it, z.id)) && <div className="segbig">
+        <button className={meal ? 'on' : ''} disabled={!comboOK(it, oi.size)} onClick={() => setOi(x => ({ ...x, combo: { side: combo.side.default, drink: combo.drink.default } }))}>{mealName}</button>
+        <button className={meal ? '' : 'on'} onClick={() => setOi(x => ({ ...x, combo: undefined }))}>{it.type === 'entree' ? 'Entrée only' : 'Item only'}</button></div>}
+      {it.sizes.length > 1 && <><Sect title="Size" sub="Required" /><div className="grid2">{it.sizes.map(z =>
+        <Tile key={z.id} on={oi.size === z.id} emoji={pic(it.name, it.type)} img={it.img} name={z.name} detail={`${$(s.ffPrices[priceKey(chain.id, it.id, z.id)] ?? z.price)} · ${fmt(z.n.cal)} Cal`}
+          onClick={() => setOi(x => ({ ...x, size: z.id, combo: comboOK(it, z.id) ? x.combo : undefined }))} />)}</div></>}
+      {meal && <><Sect title="Add a Side & Drink" /><div className="card flush">
+        {pickRow('Side', oi.combo!.side, combo!.side.choices, v => setOi(x => ({ ...x, combo: { ...x.combo!, side: v } })))}
+        {pickRow('Drink', oi.combo!.drink, combo!.drink.choices, v => setOi(x => ({ ...x, combo: { ...x.combo!, drink: v } })))}</div></>}
+      {groups.some(isLevel) && <><Sect title="Our Original Recipe" sub="Here's what's included" /><div className="grid2">{groups.filter(isLevel).map(g => {
+        const found = g.options.findIndex(o => (oi.sel[g.id]?.[o.id] ?? 0) > 0)
+        const noIdx = g.options.findIndex(o => /^no\b/i.test(o.name))
+        const i = found >= 0 ? found : Math.max(0, noIdx)
+        const o = g.options[i], off = i === noIdx
+        const set = (j: number) => setSel(g.id, { [g.options[j].id]: 1 })
+        const def = Math.max(0, g.options.findIndex(x => x.default))
+        return <Tile key={g.id} off={off} emoji={pic(g.name, isSauce(g) ? 'sauce' : 'other')} name={g.name}
+          detail={off ? 'Removed' : `${extra(P(o))}${o.n?.cal ? `, ${signed(o.n.cal)} Cal` : ''}`}
+          onClick={off ? () => set(def) : undefined}
+          corner={noIdx >= 0 && !off && <button className="x" aria-label={`Remove ${g.name}`} onClick={e => { e.stopPropagation(); set(noIdx) }}>✕</button>}>
+          <Step3 label={o.name.split(' ')[0]} onDec={i > 0 ? () => set(i - 1) : undefined} onInc={i < g.options.length - 1 ? () => set(i + 1) : undefined} />
+        </Tile>
+      })}</div></>}
+      {groups.filter(g => !isLevel(g)).map(g => {
+        const sel = oi.sel[g.id] ?? {}
+        const total = Object.values(sel).reduce((a, b) => a + b, 0)
+        const single = g.max === 1 && g.options.length > 1
+        const cap = g.options.length === 1 ? Infinity : g.max // a one-option group is capped by its own maxQty
+        return <Fragment key={g.id}><Sect title={g.name} sub={(g.required ? 'Required' : 'Optional') + (!single && cap < 9 ? ` · up to ${cap}` : '')} />
+          <div className="grid2">{g.options.map(o => {
+            const q = sel[o.id] ?? 0, max = o.maxQty ?? 1
+            const room = total < cap
+            const tap = () => single ? setSel(g.id, g.required ? { [o.id]: 1 } : q ? {} : { [o.id]: 1 })
+              : q ? setSel(g.id, { ...sel, [o.id]: 0 }) : room ? setSel(g.id, { ...sel, [o.id]: 1 }) : nav.toast(`Up to ${g.max}`)
+            const cal = o.n?.cal != null ? `, ${single ? signed(o.n.cal) : fmt(o.n.cal)} Cal` : ''
+            return <Tile key={o.id} on={q > 0} emoji={pic(o.name, isSauce(g) ? 'sauce' : 'other')} name={o.name}
+              detail={<>{extra(P(o))}{cal}{o.nSrc === 'est' && <> <span className="tag est">est.</span></>}</>} onClick={tap}>
+              {max > 1 && <Step3 label={q || 'None'} onDec={q ? () => setSel(g.id, { ...sel, [o.id]: q - 1 }) : undefined}
+                onInc={q < max && room ? () => setSel(g.id, { ...sel, [o.id]: q + 1 }) : undefined} />}
+            </Tile>
+          })}</div></Fragment>
       })}
-      <div className="card flex"><span style={{ flex: 1 }}>Quantity</span><div className="stepper"><button aria-label="Less" onClick={() => setOi(x => ({ ...x, qty: Math.max(1, x.qty - 1) }))}>−</button><b>{oi.qty}</b><button aria-label="More" onClick={() => setOi(x => ({ ...x, qty: x.qty + 1 }))}>+</button></div></div>
-      <div className="pad tiny">{c.est ? 'Some values are estimated from USDA data where the chain does not publish them. ' : ''}{NOTE}</div>
+      <div className="card flex" style={{ marginTop: 14 }}><span style={{ flex: 1 }}>Quantity</span><div className="stepper"><button aria-label="Less" onClick={() => setOi(x => ({ ...x, qty: Math.max(1, x.qty - 1) }))}>−</button><b>{oi.qty}</b><button aria-label="More" onClick={() => setOi(x => ({ ...x, qty: x.qty + 1 }))}>+</button></div></div>
+      <div className="pad tiny">{it.note ? it.note + ' ' : ''}{c.est ? 'Some values are estimated from USDA data where the chain does not publish them. ' : ''}{NOTE}</div>
     </Page>
-    <TotalsBar price={c.price} n={c.n} edited={c.edited} action={<button className="btn accent block" onClick={save}>{onSave ? 'Update Item' : 'Add to Order'} · {$(c.price)}</button>} />
+    <div className="totals">
+      <div className="mini"><span><b>{fmt(c.n.cal)}</b> cal</span><span><b>{fmt(c.n.pro)} g</b> protein</span><span><b>{fmt(c.n.carb)}/{fmt(c.n.fat)}</b> carb/fat</span><span><b>{fmt(m.proPerDollar)}</b> g/$</span><span>{c.edited ? 'edited price' : 'est. price'}</span></div>
+      <button className="btn accent block big" onClick={save}>{onSave ? 'Update Item' : 'Add to Order'}<span className="bar" aria-hidden />{$(c.price)}</button>
+    </div>
   </>
+}
+
+function ComboPicker({ chain, title, list, value, onPick }: { chain: FFChain; title: string; list: FFComboChoice[]; value: string; onPick: (v: string) => void }) {
+  const nav = useNav()
+  const [val, setVal] = useState(value)
+  const [vi, vs] = val.split(':')
+  return <><Page title={title}>
+    <Sect title={`${title}s`} sub="Required" />
+    <div className="grid2">{[...new Set(list.map(ch => ch.item))].map(id => {
+      const item = chain.items.find(i => i.id === id)
+      const opts = list.filter(ch => ch.item === id)
+      const chosen = vi === id
+      const cur = opts.find(ch => chosen && ch.size === vs) ?? opts[0]
+      const size = item?.sizes.find(z => z.id === cur.size)
+      return <Tile key={id} on={chosen} emoji={pic(item?.name ?? id, item?.type)} img={item?.img} name={item?.name ?? id} detail={`${extra(cur.upcharge)}, ${size?.n.cal ?? '?'} Cal`} onClick={() => setVal(`${id}:${cur.size}`)}>
+        {opts.length > 1 && <div className="sizes" onClick={e => e.stopPropagation()}>{opts.map(o =>
+          <button key={o.size} className={chosen && o.size === vs ? 'on' : ''} onClick={() => setVal(`${id}:${o.size}`)}>{short(item?.sizes.find(z => z.id === o.size)?.name ?? o.size)}</button>)}</div>}
+      </Tile>
+    })}</div>
+  </Page>
+    <div className="totals"><button className="btn accent block big" onClick={() => { onPick(val); nav.pop() }}>Save Selection</button></div></>
 }
 
 function TotalsBar({ price, n, edited, action }: { price: number; n: FFN; edited?: boolean; action?: React.ReactNode }) {
