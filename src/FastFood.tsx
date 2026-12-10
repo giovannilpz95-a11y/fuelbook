@@ -307,7 +307,7 @@ export function OrderScreen({ saved }: { saved?: Meal }) {
         <div className="card"><h2>How it fits today</h2><MacroPage s={{ ...s, showRemaining: true }} totals={today} preview={toNut(tot.n)} />
           <div className="tiny">Remaining after this order: {fmt(t.energy - (today.energy ?? 0) - tot.n.cal)} kcal · {fmt(t.protein - (today.protein ?? 0) - tot.n.pro)} g protein</div></div>
         <div className="pad" style={{ display: 'grid', gap: 10 }}>
-          <button className="btn accent block" onClick={() => nav.push(<AddOrderToDiary order={order} />)}>Add to Diary</button>
+          <button className="btn accent block" onClick={() => nav.push(<AddOrderToDiary order={order} fromCart={!saved} />)}>Add to Diary</button>
           <div className="grid2"><button className="btn" onClick={saveOrder}>Save Order</button><button className="btn" onClick={dup}>Duplicate & Tweak</button></div>
           <button className="btn ghost" onClick={compare}>Compare with a saved order</button>
         </div>
@@ -327,32 +327,35 @@ function ingredients(o: Order, cs: (Calc | null)[], chains: Record<string, FFCha
 }
 const hash = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36) }
 
-function AddOrderToDiary({ order }: { order: Order }) {
+function AddOrderToDiary({ order, fromCart }: { order: Order; fromCart?: boolean }) {
   const nav = useNav()
   const s = useSettings()
   const chains = useChains()
   const [group, setGroup] = useState<MealGroup>('Lunch')
   const [time, setTime] = useState(() => new Date().toTimeString().slice(0, 5))
+  const [date, setDate] = useState(nav.date)
   const [single, setSingle] = useState(true)
   const go = async () => {
     const cs = calcAll(order, chains, s.ffPrices)
     const [hh, mm] = time.split(':').map(Number)
-    const when = new Date(nav.date + 'T00:00'); when.setHours(hh, mm)
+    const when = new Date(date + 'T00:00'); when.setHours(hh, mm)
     await askStopFast(s.fasting.askStop)
     const names = [...new Set(order.items.map(i => chains[i.chain].name))]
     if (single) {
       const tot = sumCalcs(cs)
       const f = orderFood(names.join(' + '), order.name ?? `${names.join(' + ')} order`, tot.n, `ff:order:${hash(JSON.stringify(order))}`)
-      await logFood(f, 1, 1, '1 order', nav.date, group, when.getTime())
+      await logFood(f, 1, 1, '1 order', date, group, when.getTime())
     } else {
       const ing = ingredients(order, cs, chains)
-      for (const [i, it] of ing.entries()) await logFood(orderFood(chains[order.items[i].chain].name, it.name, cs[i]!.n, it.foodId), 1, 1, '1 order', nav.date, group, when.getTime())
+      for (const [i, it] of ing.entries()) await logFood(orderFood(chains[order.items[i].chain].name, it.name, cs[i]!.n, it.foodId), 1, 1, '1 order', date, group, when.getTime())
     }
-    nav.popAll(); nav.setTab('diary'); nav.toast('Order added to Diary')
+    if (fromCart) await db.kv.put({ key: 'ffCart', value: { items: [] } }) // order is logged: empty the bag
+    nav.popAll(); nav.setTab('diary'); nav.setDate(date); nav.toast('Order added to Diary')
   }
   return <Page title="Add to Diary">
     <div className="card flush">
       <div className="input-row"><label>Group</label><select value={group} onChange={e => setGroup(e.target.value as MealGroup)}>{MEAL_GROUPS.map(g => <option key={g}>{g}</option>)}</select></div>
+      <div className="input-row"><label>Date</label><input type="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} style={{ width: 160 }} /></div>
       <div className="input-row"><label>Time</label><input type="time" value={time} onChange={e => setTime(e.target.value)} style={{ width: 130 }} /></div>
     </div>
     <div className="card"><Seg value={single ? 'one' : 'sep'} options={[['one', 'One entry'], ['sep', 'Separate items']]} onChange={v => setSingle(v === 'one')} /></div>

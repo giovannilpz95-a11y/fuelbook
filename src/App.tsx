@@ -52,7 +52,8 @@ export default function App() {
         {tab === 'foods' && <FoodsTab />}
         {tab === 'more' && <MoreTab />}
       </div>
-      {stack.map(l => <div key={l.key} className={'layer' + (l.modal ? ' modal' : ' under-tabs')} style={{ visibility: l === top ? 'visible' : 'hidden' }}>{l.el}</div>)}
+      {/* screens opened from a full-screen (modal) one stay full-screen, so the Meal Maker never shows the tab bar */}
+      {stack.map((l, i) => <div key={l.key} className={'layer' + (stack.slice(0, i + 1).some(x => x.modal) ? ' modal' : ' under-tabs')} style={{ visibility: l === top ? 'visible' : 'hidden' }}>{l.el}</div>)}
       <nav className="tabs">
         <TabBtn t="discover" icon="discover" label="Discover" cur={tab} set={nav.setTab} />
         <TabBtn t="diary" icon="diary" label="Diary" cur={tab} set={nav.setTab} />

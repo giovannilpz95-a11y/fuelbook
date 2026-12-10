@@ -64,7 +64,7 @@ export function SearchScreen({ group = 'Uncategorized', onPick }: { group?: Meal
     </div>
     <div className="chips">{(['All', 'Favorites', 'Custom', 'Fast Food', 'Recent'] as Tab[]).map(t => <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => setTab(t)}>{t}</button>)}</div>
     <div className="page">
-      {tab === 'Fast Food' && !onPick && <button className="result" onClick={() => nav.push(<FastFoodHome />)}><Icon n="burger" /><div className="grow" style={{ flex: 1 }}><div className="name">Open Fast Food Meal Maker</div><div className="sub">Build an order and log it</div></div><Icon n="chevR" size={18} /></button>}
+      {tab === 'Fast Food' && !onPick && <button className="result" onClick={() => nav.push(<FastFoodHome />, { modal: true })}><Icon n="burger" /><div className="grow" style={{ flex: 1 }}><div className="name">Open Fast Food Meal Maker</div><div className="sub">Build an order and log it</div></div><Icon n="chevR" size={18} /></button>}
       {!q.trim() && tab === 'All' && <div className="sheet-title">Favorites & recent</div>}
       {mealRows.map(m => <button key={'m' + m.id} className="result" onClick={() => logMealNow(m)}>
         <div style={{ flex: 1, minWidth: 0 }}><div className="name ell">{m.name}</div><div className="sub">{m.items.length} items · {fmt(sum(m.items.map(i => i.n)).energy)} kcal · tap to log</div></div>
@@ -99,7 +99,7 @@ export function FoodDetail({ food, entry, group = 'Uncategorized', onPick }: { f
   const [time, setTime] = useState(() => { const d = new Date(entry?.time ?? Date.now()); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` })
   const [showAll, setShowAll] = useState(false)
   const fav = useLiveQuery(() => db.foods.get(food.id), [food.id])?.fav ?? food.fav
-  const date = entry?.date ?? nav.date
+  const [date, setDate] = useState(entry?.date ?? nav.date)
   const dayEntries = useLiveQuery(() => db.entries.where('date').equals(date).toArray(), [date]) ?? []
   const day = useLiveQuery(() => db.days.get(date), [date])
   const totals = dayTotals(dayEntries.filter(e => e.id !== entry?.id), day)
@@ -113,10 +113,10 @@ export function FoodDetail({ food, entry, group = 'Uncategorized', onPick }: { f
     const [hh, mm] = time.split(':').map(Number)
     const when = new Date(date + 'T00:00'); when.setHours(hh, mm)
     if (onPick) { onPick(food, grams, amount, units[unit].label); nav.pop(); nav.pop(); return }
-    if (entry) { await db.entries.update(entry.id!, { amount, unit: units[unit].label, grams, n, group: grp, time: when.getTime() }); nav.pop(); return }
+    if (entry) { await db.entries.update(entry.id!, { amount, unit: units[unit].label, grams, n, group: grp, date, time: when.getTime() }); nav.pop(); return }
     await askStopFast(s.fasting.askStop)
     await logFood(food, grams, amount, units[unit].label, date, grp, when.getTime())
-    nav.popAll(); nav.toast(`Added ${food.name}`)
+    nav.popAll(); nav.setDate(date); nav.toast(`Added ${food.name}`)
   }
   const more = () => nav.sheet([
     ...(food.source === 'Custom' ? [{ label: 'Edit Custom Food', icon: 'edit' as const, onClick: () => nav.push(<CustomFoodScreen food={food} />) }] : []),
@@ -139,6 +139,7 @@ export function FoodDetail({ food, entry, group = 'Uncategorized', onPick }: { f
         <div className="input-row"><label>Serving Size</label>
           <select value={unit} onChange={e => setUnit(+e.target.value)}>{units.map((u, i) => <option key={i} value={i}>{u.label}{u.approx ? ' (≈ water density)' : ''}</option>)}</select></div>
         {!onPick && <>
+          <div className="input-row"><label>Date</label><input type="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} style={{ width: 160 }} /></div>
           <div className="input-row"><label>Timestamp</label><input type="time" value={time} onChange={e => setTime(e.target.value)} style={{ width: 130 }} /></div>
           <div className="input-row"><label>Group</label><select value={grp} onChange={e => setGrp(e.target.value as MealGroup)}>{MEAL_GROUPS.map(g => <option key={g}>{g}</option>)}</select></div>
         </>}

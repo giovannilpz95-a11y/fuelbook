@@ -23,7 +23,7 @@ export function FoodsTab() {
       <button className="ib" aria-label="Search foods" onClick={() => nav.push(<SearchScreen />, { modal: true })}><Icon n="search" /></button>
       <button className="ib" aria-label="Create custom food" onClick={() => nav.push(<CustomFoodScreen />)}><Icon n="plus" /></button></div>
     <div className="page">
-      {card('burger', 'Fast Food Meal Maker', 'Build orders like the chain apps: live price, calories, macros and value rankings.', () => nav.push(<FastFoodHome />))}
+      {card('burger', 'Fast Food Meal Maker', 'Build orders like the chain apps: live price, calories, macros and value rankings.', () => nav.push(<FastFoodHome />, { modal: true }))}
       {card('meal', 'Custom Meals', 'Combine foods and recipes into one meal for one-tap logging.', () => nav.push(<MealList />), <button className="btn" onClick={() => nav.push(<MealEditor />)}>Create Meal</button>)}
       {card('recipe', 'Custom Recipes', 'Create recipes manually or paste an ingredient list.', () => nav.push(<RecipeList />),
         <><button className="btn" onClick={() => nav.push(<RecipeEditor />)}>Create Recipe</button><button className="btn ghost" onClick={() => nav.push(<RecipeEditor paste />)}>Paste Recipe</button></>)}

@@ -14,7 +14,7 @@ export function plusMenu(nav: Nav, group: MealGroup = 'Uncategorized') {
   nav.sheet([
     { label: 'Search', icon: 'search', onClick: () => nav.push(<SearchScreen group={group} />, { modal: true }) },
     { label: 'Barcode', icon: 'barcode', onClick: () => nav.push(<BarcodeScreen group={group} />, { modal: true }) },
-    { label: 'Fast Food', icon: 'burger', onClick: () => nav.push(<FastFoodHome />) },
+    { label: 'Fast Food', icon: 'burger', onClick: () => nav.push(<FastFoodHome />, { modal: true }) },
     { label: 'Add Biometric', icon: 'scale', onClick: () => nav.push(<BiometricScreen />) },
     { label: 'Add Note', icon: 'note', onClick: () => nav.push(<NoteScreen group={group} />) },
     { label: 'Suggest Food', icon: 'bulb', onClick: () => nav.push(<SuggestScreen />) },
