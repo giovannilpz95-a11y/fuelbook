@@ -48,6 +48,7 @@ export interface FFItem {
   combo?: FFCombo
   note?: string
   img?: string            // photo URL on the chain's own server (loaded, never copied)
+  deal?: boolean          // value deal / bundle: fixed price, each slot is a pick-one group; ranks with meals
 }
 
 export interface FFChain {

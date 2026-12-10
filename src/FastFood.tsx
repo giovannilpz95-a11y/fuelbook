@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, cacheFood, logFood, saveSettings, targetsOf, totalsFor, useSettings, MEAL_GROUPS, type Ingredient, type Meal, type MealGroup, type Settings } from './db'
-import { CHAINS, METRIC_LABEL, calcItem, catPic, comboOK, pic, defaultItem, loadChain, loadReady, metricOf, metrics, orderFood, priceKey, sumCalcs, toNut, type Calc, type MetricKey, type Order, type OrderItem } from './ff'
+import { CHAINS, initials, METRIC_LABEL, calcItem, catPic, comboOK, pic, defaultItem, loadChain, loadReady, metricOf, metrics, orderFood, priceKey, sumCalcs, toNut, type Calc, type MetricKey, type Order, type OrderItem } from './ff'
 import type { FFChain, FFComboChoice, FFGroup, FFItem, FFN, FFOption } from './fftypes'
 import { fmt, type Nut } from './nutrients'
 import { Icon, NumIn, Page, Seg, SwipeRow, useNav } from './ui'
@@ -28,11 +28,16 @@ export function FastFoodHome() {
   const nav = useNav()
   const [cart] = useCart()
   const saved = useLiveQuery(() => db.meals.filter(m => !!m.ff).toArray(), []) ?? []
+  const [q, setQ] = useState('')
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const shown = CHAINS.filter(c => norm(c.name).includes(norm(q))).sort((a, b) => +b.ready - +a.ready)
   return <Page title="Fast Food Meal Maker">
+    <div className="pad"><input type="search" placeholder="Search restaurants" value={q} onChange={e => setQ(e.target.value)} /></div>
+    <div className="card flush">{shown.map(c => <button key={c.id} className="row tap" disabled={!c.ready} style={{ opacity: c.ready ? 1 : 0.45 }} onClick={() => nav.push(<ChainMenu chainId={c.id} />)}>
+      <Pic cls="logo" emoji={initials(c.name)} img={c.logo} />
+      <div className="grow"><b>{c.name}</b>{!c.ready && <div className="sub">Coming soon</div>}</div>{c.ready && <Icon n="chevR" size={18} />}</button>)}
+      {!shown.length && <div className="row sub">No restaurant matches “{q}”.</div>}</div>
     <div className="banner"><span style={{ flex: 1 }}>{NOTE}</span></div>
-    <h3 style={{ padding: '0 14px' }}>Chains</h3>
-    <div className="card flush">{CHAINS.map(c => <button key={c.id} className="row tap" disabled={!c.ready} style={{ opacity: c.ready ? 1 : 0.45 }} onClick={() => nav.push(<ChainMenu chainId={c.id} />)}>
-      <div className="grow"><b>{c.name}</b>{!c.ready && <div className="sub">Coming soon</div>}</div>{c.ready && <Icon n="chevR" size={18} />}</button>)}</div>
     <div className="card flush">
       <button className="row tap" onClick={() => nav.push(<Rankings />)}><Icon n="sort" size={22} /><div className="grow">Rankings</div><Icon n="chevR" size={18} /></button>
       <button className="row tap" onClick={() => nav.push(<BestMealFinder />)}><Icon n="bulb" size={22} /><div className="grow">Best Meal Finder</div><Icon n="chevR" size={18} /></button>
@@ -62,7 +67,9 @@ const short = (s: string) => s.replace(/\s*\(.*?\)/g, '')
 
 function Pic({ emoji, img, cls = '' }: { emoji: string; img?: string; cls?: string }) {
   const [bad, setBad] = useState(false)
-  return <span className={'pic ' + cls + (img && !bad ? ' photo' : '')}>{img && !bad ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : emoji}</span>
+  // photo URLs end in #white (white backdrop baked in) or #photo (full scene); none = see-through, sits on the card
+  const bg = ({ white: 'white', photo: 'full' } as Record<string, string>)[img?.match(/#(white|photo)$/)?.[1] ?? ''] ?? ''
+  return <span className={'pic ' + cls + (img && !bad ? ' photo ' + bg : '')}>{img && !bad ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} /> : emoji}</span>
 }
 const catImg = (chain: FFChain, cat: string) => chain.items.find(i => i.category === cat && i.img)?.img
 
@@ -404,7 +411,7 @@ const PRESETS: { name: string; f: Partial<Filters> }[] = [
   { name: 'Best protein per $', f: { sort: 'proPerDollar', desc: true, minPro: 20 } },
   { name: 'Lean under 600 cal', f: { sort: 'proPer100Cal', desc: true, maxCal: 600, minPro: 25 } },
   { name: 'Most calories per $', f: { sort: 'calPerDollar', desc: true } },
-  { name: 'Cheapest meals', f: { sort: 'price', desc: false, kind: 'combo' } },
+  { name: 'Cheapest meals & deals', f: { sort: 'price', desc: false, kind: 'combo' } },
 ]
 function Rankings() {
   const nav = useNav()
@@ -417,7 +424,7 @@ function Rankings() {
   const cats = [...new Set(Object.values(chains).flatMap(c => c.categories.filter(k => !f.chains.length || f.chains.includes(c.id)).map(k => k.name)))]
   const list = rows.filter(r =>
     (!f.chains.length || f.chains.includes(r.chain.id)) && (!f.cat || r.chain.categories.find(c => c.id === r.it.category)?.name === f.cat) &&
-    (f.kind === 'all' || (f.kind === 'combo') === r.combo) && (f.minPrice == null || r.price >= f.minPrice) && (f.maxPrice == null || r.price <= f.maxPrice) &&
+    (f.kind === 'all' || (f.kind === 'combo') === (r.combo || !!r.it.deal)) && (f.minPrice == null || r.price >= f.minPrice) && (f.maxPrice == null || r.price <= f.maxPrice) &&
     (f.minCal == null || r.n.cal >= f.minCal) && (f.maxCal == null || r.n.cal <= f.maxCal) && (f.minPro == null || r.n.pro >= f.minPro) && (f.maxSod == null || (r.n.sod ?? 0) <= f.maxSod) &&
     (f.drinks || r.it.type !== 'drink') && (f.sides || r.it.type !== 'side') && (f.sauces || r.it.type !== 'sauce') && r.price > 0)
     .map(r => ({ r, v: metricOf(f.sort, r.price, r.n) })).filter(x => isFinite(x.v)).sort((a, b) => (f.desc ? b.v - a.v : a.v - b.v)).slice(0, 150)
@@ -431,7 +438,7 @@ function Rankings() {
       {showF && <>
         <div className="chips" style={{ padding: 0, flexWrap: 'wrap' }}>{Object.values(chains).map(c => <button key={c.id} className={'chip' + (f.chains.includes(c.id) ? ' on' : '')} onClick={() => setF(x => ({ ...x, chains: x.chains.includes(c.id) ? x.chains.filter(y => y !== c.id) : [...x.chains, c.id] }))}>{c.name}</button>)}</div>
         <select value={f.cat} onChange={e => setF(x => ({ ...x, cat: e.target.value }))}><option value="">All categories</option>{cats.map(c => <option key={c}>{c}</option>)}</select>
-        <Seg value={f.kind} options={[['all', 'All'], ['item', 'Items'], ['combo', 'Meals/Combos']]} onChange={v => setF(x => ({ ...x, kind: v }))} />
+        <Seg value={f.kind} options={[['all', 'All'], ['item', 'Items'], ['combo', 'Meals & Deals']]} onChange={v => setF(x => ({ ...x, kind: v }))} />
         <div className="grid2">{num('minPrice', 'Min price $')}{num('maxPrice', 'Max price $')}{num('minCal', 'Min cal')}{num('maxCal', 'Max cal')}{num('minPro', 'Min protein g')}{num('maxSod', 'Max sodium mg')}</div>
         <div className="flex" style={{ flexWrap: 'wrap' }}>{(['drinks', 'sides', 'sauces'] as const).map(k => <button key={k} className={'chip' + (f[k] ? ' on' : '')} onClick={() => setF(x => ({ ...x, [k]: !x[k] }))}>{f[k] ? 'Include' : 'Exclude'} {k}</button>)}</div>
         <div className="flex"><button className="btn" onClick={savePreset}>Save preset</button><button className="btn ghost" onClick={() => setF(BASE)}>Reset</button></div>

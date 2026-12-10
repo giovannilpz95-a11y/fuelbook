@@ -185,12 +185,18 @@ img, svg, input, select, textarea, table { max-width: 100%; }
 .tile .x { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; color: var(--muted); font-size: 16px; }
 .pic { font-size: 46px; line-height: 1; width: 78px; height: 78px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #ffffff14 0, #ffffff05 60%, transparent 70%); flex: none; }
 .pic.sm { font-size: 30px; width: 48px; height: 48px; }
-.pic.photo { background: #fff; border-radius: 12px; overflow: hidden; padding: 4px; }
-.pic.photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pic.photo { border-radius: 12px; overflow: hidden; position: relative; }
+.pic.photo.white, .pic.logo.photo { background: #fff; }
+.pic.photo:not(.white):not(.full):not(.logo) img { filter: drop-shadow(0 6px 8px #0006); }
+.pic.photo.full img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* absolute fill: iOS Safari ignores height:100% on an img inside a grid box and shows it at full size, cropping the bottom */
+.pic.photo img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; display: block; }
 .tile .pic.photo, .hero .pic.photo { width: 100%; max-width: 150px; height: 96px; }
 .hero .pic.lg.photo { width: 220px; max-width: none; flex: 0 1 220px; min-width: 0; height: 150px; }
 .hero .pics .pic.photo:not(.lg) { width: 64px; height: 58px; margin-left: -8px; }
 .pic.lg { font-size: 74px; width: 120px; height: 120px; }
+.pic.logo { width: 44px; height: 44px; font-size: 15px; font-weight: 800; letter-spacing: .5px; background: var(--accent); color: #fff; border-radius: 12px; }
+.pic.logo.photo { background: #fff; padding: 3px; }
 .step3 { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: auto; padding-top: 8px; gap: 4px; font-size: 14px; }
 .step3 button { width: 42px; height: 32px; border: 1.5px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 20px; line-height: 1; }
 .step3 button:disabled { border-color: var(--line); color: var(--dim); }

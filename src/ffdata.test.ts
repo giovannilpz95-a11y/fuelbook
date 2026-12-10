@@ -18,6 +18,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {
         for (const k of ['cal', 'pro', 'fat', 'carb'] as const) expect(typeof z.n[k], `${it.id}/${z.id}.${k}`).toBe('number')
       }
       if (it.img) expect(it.img, `${it.id} img`).toMatch(/^https:\/\//)
+      if (it.deal) expect(it.groups?.some(g => g.required), `${it.id} deal needs a required pick slot`).toBe(true)
       for (const g of it.groups ?? []) {
         if (g.required && g.max === 1) expect(g.options.filter(o => o.default).length, `${it.id}/${g.id} default`).toBe(1)
         for (const o of g.options) if (o.nSrc) expect(src.has(o.nSrc), `${it.id}/${o.id} nSrc`).toBe(true)
