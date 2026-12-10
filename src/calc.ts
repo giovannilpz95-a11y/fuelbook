@@ -7,7 +7,7 @@ export const ACTIVITY: Record<Activity, [string, number]> = {
   very: ['Very Active', 1.725], extra: ['Extra Active', 1.9],
 }
 
-export interface Profile { sex: 'male' | 'female'; age: number; weightLb: number; heightIn: number; bodyFat?: number }
+export interface Profile { sex?: 'male' | 'female'; age: number; weightLb: number; heightIn: number; bodyFat?: number }
 export interface MacroCfg {
   mode: 'ratios' | 'fixed' | 'keto'
   ratios: { p: number; c: number; f: number }      // % of energy
@@ -19,11 +19,16 @@ export interface GoalCfg { goalLb: number; rateLb: number /* lb/week, 0 = mainta
 
 // Cronometer keeps height as whole centimetres: 6'0" = 182 cm, which is what gives its 2857 kcal BMR.
 export const heightCm = (inches: number) => Math.floor(inches * 2.54)
-export const bmi = (p: Profile) => (p.weightLb * LB) / (heightCm(p.heightIn) / 100) ** 2
+export const bmi = (p: Profile) => (p.weightLb > 0 && p.heightIn > 0 ? (p.weightLb * LB) / (heightCm(p.heightIn) / 100) ** 2 : NaN)
+
+/** True once age, sex, weight and height are all filled in. Until then targets use FALLBACK_KCAL. */
+export const profileReady = (p: Profile) => !!(p.sex && p.age > 0 && p.weightLb > 0 && p.heightIn > 0)
+export const FALLBACK_KCAL = 2000
 
 export function bmr(p: Profile, formula: GoalCfg['bmr'] = 'mifflin'): number {
   const kg = p.weightLb * LB
-  if (formula === 'katch' && p.bodyFat != null) return 370 + 21.6 * kg * (1 - p.bodyFat / 100)
+  if (formula === 'katch' && p.bodyFat != null && kg > 0) return 370 + 21.6 * kg * (1 - p.bodyFat / 100)
+  if (!profileReady(p)) return 0
   return 10 * kg + 6.25 * heightCm(p.heightIn) - 5 * p.age + (p.sex === 'male' ? 5 : -161)
 }
 
@@ -39,12 +44,13 @@ export function expenditure(p: Profile, g: GoalCfg, consumedKcal = 0) {
 export const dailyDelta = (rateLb: number) => (rateLb * LB * 7700) / 7
 
 export function goalDirection(p: Profile, g: GoalCfg): -1 | 0 | 1 {
-  if (!g.rateLb || Math.abs(p.weightLb - g.goalLb) < 0.05) return 0
+  if (!g.rateLb || !g.goalLb || !p.weightLb || Math.abs(p.weightLb - g.goalLb) < 0.05) return 0
   return g.goalLb < p.weightLb ? -1 : 1
 }
 
 export function energyTarget(p: Profile, g: GoalCfg): number {
   if (g.energyOverride) return g.energyOverride
+  if (!profileReady(p)) return FALLBACK_KCAL
   const e = expenditure(p, { ...g, tef: false }).total
   return e + goalDirection(p, g) * dailyDelta(g.rateLb)
 }
@@ -68,7 +74,7 @@ export type Range = { min?: number; max?: number }
 /** DRI (RDA/AI and UL) for age and sex. Amino acids follow the IOM mg/kg body-weight RDAs. */
 export function dri(p: Profile): Record<string, Range> {
   const m = p.sex === 'male', a = p.age, kg = p.weightLb * LB
-  const teen = a < 19, old = a >= 51, older = a >= 71
+  const teen = a > 0 && a < 19, old = a >= 51, older = a >= 71
   const t: Record<string, Range> = {
     water: { min: m ? 3700 : 2700 }, caffeine: { max: 400 },
     b1: { min: m ? 1.2 : teen ? 1.0 : 1.1 }, b2: { min: m ? 1.3 : teen ? 1.0 : 1.1 },

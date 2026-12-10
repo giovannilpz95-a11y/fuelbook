@@ -79,7 +79,7 @@ function WeightGoalCard({ s }: { s: Settings }) {
   return <div className="card">
     <b>Weight Goal</b>
     <div className="grid2" style={{ background: 'var(--deep)', borderRadius: 12, padding: 14, margin: '10px 0', textAlign: 'center' }}>
-      <div><Icon n="scale" size={28} /><div className="sub">Weight Goal</div><b>{fmt(s.goal.goalLb)} lbs</b></div>
+      <div><Icon n="scale" size={28} /><div className="sub">Weight Goal</div><b>{s.goal.goalLb ? `${fmt(s.goal.goalLb)} lbs` : 'Not set'}</b></div>
       <div><Icon n="target" size={28} /><div className="sub">Goal Forecast</div><b>{f ? f.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Maintaining'}</b></div>
     </div>
     <button className="btn fill block" onClick={() => nav.push(<BiometricScreen />)}>Log Weight</button>
@@ -92,8 +92,8 @@ function WeightChartCard({ s, days = 28 }: { s: Settings; days?: number }) {
   const change = pts.length > 1 ? pts[pts.length - 1].y - pts[0].y : 0
   return <div className="card">
     <b>Weight Change: {change > 0 ? '+' : ''}{fmt(change)} lbs</b>
-    <LineChart points={pts} target={s.goal.goalLb} />
-    <div className="tiny"><span style={{ color: 'var(--accent)' }}>—</span> Weight (lbs) &nbsp; - - Target: {fmt(s.goal.goalLb)}</div>
+    <LineChart points={pts} target={s.goal.goalLb || undefined} />
+    <div className="tiny"><span style={{ color: 'var(--accent)' }}>—</span> Weight (lbs) &nbsp; - - Target: {s.goal.goalLb ? fmt(s.goal.goalLb) : 'not set'}</div>
   </div>
 }
 
@@ -150,7 +150,7 @@ function ChartCard({ c, s }: { c: ChartCfg; s: Settings }) {
     body = <><BarChart bars={(r?.days ?? []).map(d => ({ x: d.date, v: [(d.n.protein ?? 0) * 4, (d.n.carbs ?? 0) * 4, (d.n.fat ?? 0) * 9, (d.n.alcohol ?? 0) * 7] }))} target={t.energy} stackColors={['var(--protein)', 'var(--netCarbs)', 'var(--fat)', 'var(--warn)']} />
       <div className="tiny flex" style={{ flexWrap: 'wrap', gap: 10 }}><span style={{ color: 'var(--protein)' }}>■ Protein</span><span style={{ color: 'var(--netCarbs)' }}>■ Carbs</span><span style={{ color: 'var(--fat)' }}>■ Fat</span><span style={{ color: 'var(--warn)' }}>■ Alcohol</span></div></>
   } else if (c.metric === 'weight') {
-    body = <LineChart points={(r?.weights ?? []).map(e => ({ x: e.date, y: e.bio!.value }))} target={s.goal.goalLb} />
+    body = <LineChart points={(r?.weights ?? []).map(e => ({ x: e.date, y: e.bio!.value }))} target={s.goal.goalLb || undefined} />
   } else {
     const tgt = t.ranges[c.metric]?.min ?? t.ranges[c.metric]?.max
     body = <BarChart bars={(r?.days ?? []).map(d => ({ x: d.date, v: [d.n[c.metric] ?? 0] }))} target={tgt} stackColors={['var(--link)']} />

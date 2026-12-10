@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { db, DEFAULTS, exportBackup, importBackup, logWeight, saveSettings, targetsOf, today, useSettings, wIn, wOut, wU, type DashCard, type Settings, type SummaryPage } from './db'
-import { ACTIVITY, bmi, bmr, expenditure, energyTarget, forecastDate, dri, type Activity } from './calc'
+import { ACTIVITY, bmi, bmr, expenditure, energyTarget, forecastDate, dri, profileReady, FALLBACK_KCAL, type Activity } from './calc'
 import { GROUPS, NUTRIENTS, fmt } from './nutrients'
 import { Icon, NumIn, NumRow, Page, Ring, Row, Seg, Toggle, ToggleRow, useNav } from './ui'
 import { FastingScreen } from './Fasting'
@@ -28,16 +28,18 @@ function ProfileScreen() {
   const p = s.profile
   const set = (patch: Partial<typeof p>) => saveSettings({ profile: { ...p, ...patch } })
   const ft = Math.floor(p.heightIn / 12), inch = +(p.heightIn - ft * 12).toFixed(1)
+  const hasH = p.heightIn > 0
   return <Page title="Profile">
+    {!profileReady(p) && <div className="banner"><span>Fill in your age, sex, weight and height to personalize your targets. Until then, energy uses a standard {FALLBACK_KCAL} kcal.</span></div>}
     <div className="card flush">
-      <NumRow label="Age" value={p.age} onChange={v => v && set({ age: Math.round(v) })} unit="yrs" />
+      <NumRow label="Age" value={p.age || undefined} onChange={v => v && set({ age: Math.round(v) })} unit="yrs" />
       <div className="input-row"><label>Sex</label><div style={{ width: 170 }}><Seg value={p.sex} options={[['male', 'Male'], ['female', 'Female']]} onChange={v => set({ sex: v })} /></div></div>
-      <NumRow label="Weight" sub="Saving logs today's weight" value={+wOut(p.weightLb, s).toFixed(1)} onChange={v => v && logWeight(today(), wIn(v, s))} unit={wU(s)} />
+      <NumRow label="Weight" sub="Saving logs today's weight" value={p.weightLb ? +wOut(p.weightLb, s).toFixed(1) : undefined} onChange={v => v && logWeight(today(), wIn(v, s))} unit={wU(s)} />
       {s.units === 'metric'
-        ? <NumRow label="Height" value={Math.round(p.heightIn * 2.54)} onChange={v => v && set({ heightIn: v / 2.54 })} unit="cm" />
+        ? <NumRow label="Height" value={hasH ? Math.round(p.heightIn * 2.54) : undefined} onChange={v => v && set({ heightIn: v / 2.54 })} unit="cm" />
         : <div className="input-row"><label>Height</label>
-          <NumIn className="narrow" value={ft} onChange={v => v != null && set({ heightIn: v * 12 + inch })} /><span className="sub">ft</span>
-          <NumIn className="narrow" value={inch} onChange={v => v != null && set({ heightIn: ft * 12 + v })} /><span className="sub">in</span></div>}
+          <NumIn className="narrow" value={hasH ? ft : undefined} onChange={v => v != null && set({ heightIn: v * 12 + (hasH ? inch : 0) })} /><span className="sub">ft</span>
+          <NumIn className="narrow" value={hasH ? inch : undefined} onChange={v => v != null && set({ heightIn: (hasH ? ft : 0) * 12 + v })} /><span className="sub">in</span></div>}
       <Row label="Body Mass Index (BMI)" value={fmt(bmi(p))} />
       <NumRow label="Body Fat" sub="Optional · enables Katch-McArdle" value={p.bodyFat} onChange={v => set({ bodyFat: v })} unit="%" />
     </div>
@@ -71,13 +73,13 @@ function WeightGoalScreen() {
   return <Page title="Weight Goal">
     <h3 style={{ padding: '0 14px' }}>Goal Overview</h3>
     <div className="grid2" style={{ padding: '0 10px' }}>
-      <div className="card center" style={{ margin: 0 }}><Icon n="scale" size={28} /><div className="sub">Weight Goal</div><b>{fmt(wOut(g.goalLb, s))} {wU(s)}</b></div>
+      <div className="card center" style={{ margin: 0 }}><Icon n="scale" size={28} /><div className="sub">Weight Goal</div><b>{g.goalLb ? `${fmt(wOut(g.goalLb, s))} ${wU(s)}` : 'Not set'}</b></div>
       <div className="card center" style={{ margin: 0 }}><Icon n="target" size={28} /><div className="sub">Goal Forecast</div><b>{f ? f.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</b></div>
     </div>
     <h3 style={{ padding: '0 14px' }}>Settings</h3>
     <div className="card flush">
-      <NumRow label="Current Weight" value={+wOut(p.weightLb, s).toFixed(1)} onChange={v => v && logWeight(today(), wIn(v, s))} unit={wU(s)} />
-      <NumRow label="Weight Goal" value={+wOut(g.goalLb, s).toFixed(1)} onChange={v => v && saveSettings({ goal: { ...g, goalLb: wIn(v, s) } })} unit={wU(s)} />
+      <NumRow label="Current Weight" value={p.weightLb ? +wOut(p.weightLb, s).toFixed(1) : undefined} onChange={v => v && logWeight(today(), wIn(v, s))} unit={wU(s)} />
+      <NumRow label="Weight Goal" value={g.goalLb ? +wOut(g.goalLb, s).toFixed(1) : undefined} onChange={v => v && saveSettings({ goal: { ...g, goalLb: wIn(v, s) } })} unit={wU(s)} />
       <div className="input-row"><label>Goal Rate</label>
         <select value={cur} onChange={e => { const r = RATES.find(x => x[0] === e.target.value)!; saveSettings({ goal: { ...g, rateLb: r[1] } }) }}>{RATES.map(r => <option key={r[0]} value={r[0]}>{r[2]}</option>)}</select></div>
       <Row label="Energy Target" value={`${fmt(t)} kcal`} />
@@ -164,7 +166,7 @@ function NutrientTargetsScreen() {
   const base = dri(s.profile)
   const set = (id: string, k: 'min' | 'max', v: number | undefined) => saveSettings({ overrides: { ...s.overrides, [id]: { ...s.overrides[id], [k]: v } } })
   return <Page title="Nutrient Targets" right={<button className="link" style={{ padding: '0 8px' }} onClick={() => confirm('Reset all nutrient targets to DRI defaults?') && saveSettings({ overrides: {} })}>Reset</button>}>
-    <div className="pad sub">Defaults are the DRI values for a {s.profile.age}-year-old {s.profile.sex}. Energy and macros come from Macro & Energy Targets. Leave a field blank for no target.</div>
+    <div className="pad sub">Defaults are the DRI values for {s.profile.age && s.profile.sex ? `a ${s.profile.age}-year-old ${s.profile.sex}` : 'an adult (fill in your Profile to personalize)'}. Energy and macros come from Macro & Energy Targets. Leave a field blank for no target.</div>
     {GROUPS.map(g => <div key={g}><h3 style={{ padding: '0 14px' }}>{g}</h3><div className="card flush">
       {NUTRIENTS.filter(d => d.group === g && !['energy', 'protein', 'netCarbs', 'fat'].includes(d.id)).map(d => <div key={d.id} className="input-row">
         <label style={{ paddingLeft: (d.indent ?? 0) * 10 }}>{d.name}<div className="tiny">{d.unit}{s.overrides[d.id] ? ' · edited' : base[d.id] ? ' · DRI' : ''}</div></label>
@@ -242,7 +244,7 @@ function DataScreen() {
     </div>
     <h3 style={{ padding: '0 14px' }}>USDA API key</h3>
     <div className="card">
-      <div className="sub" style={{ marginBottom: 8 }}>For branded foods and barcode lookups. Get a free key at <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noreferrer">api.data.gov</a>. Stored only on this device.</div>
+      <div className="sub" style={{ marginBottom: 8 }}>For branded foods and barcode lookups. Get a free key at <a href="https://api.data.gov/signup/" target="_blank" rel="noreferrer">api.data.gov</a>. Stored only on this device.</div>
       <div className="flex"><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder="Paste your api.data.gov key" /><button className="btn fill" onClick={() => saveSettings({ apiKey: key.trim() }).then(() => nav.toast('Key saved'))}>Save</button></div>
     </div>
     <h3 style={{ padding: '0 14px' }}>Fast food</h3>

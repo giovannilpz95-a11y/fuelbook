@@ -75,7 +75,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 export function ToggleRow({ label, sub, on, onChange }: { label: string; sub?: string; on: boolean; onChange: (v: boolean) => void }) {
   return <div className="row"><div className="grow"><div>{label}</div>{sub && <div className="sub">{sub}</div>}</div><Toggle on={on} onChange={onChange} label={label} /></div>
 }
-export function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+export function Seg<T extends string>({ value, options, onChange }: { value: T | undefined; options: [T, string][]; onChange: (v: T) => void }) {
   return <div className="seg">{options.map(([v, l]) => <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>
 }
 /** Number field that saves on blur/enter (so typing "1." does not get eaten). */

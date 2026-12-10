@@ -22,7 +22,7 @@ You need a free GitHub account. GitHub Pages on a free account needs a **public*
 6. **Wait for the build.** Open the **Actions** tab and wait for the green check, about 2 minutes. The action unpacks the zip into normal files, runs the tests, builds and deploys.
 7. **Open the app.** It's at `https://<your-username>.github.io/fuelbook/` (also shown under Settings → Pages).
 8. **Install it.** In Safari tap **Share → Add to Home Screen**, and from then on open Fuelbook from the Home Screen icon.
-9. **Optional: branded foods and barcodes.** Get a free key at https://fdc.nal.usda.gov/api-key-signup. Then in the app go to **More → Data**, paste the key and tap **Save**.
+9. **Optional: branded foods and barcodes.** Get a free key at https://api.data.gov/signup/. Then in the app go to **More → Data**, paste the key and tap **Save**.
 
 ### Updating later
 

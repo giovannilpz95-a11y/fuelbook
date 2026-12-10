@@ -277,7 +277,7 @@ export function BiometricScreen({ entry }: { entry?: Entry }) {
   const nav = useNav()
   const s = useSettings()
   const [type, setType] = useState<'weight' | 'bodyfat'>(entry?.bio?.type ?? 'weight')
-  const [val, setVal] = useState<number | undefined>(entry?.bio?.value ?? (type === 'weight' ? s.profile.weightLb : s.profile.bodyFat))
+  const [val, setVal] = useState<number | undefined>(entry?.bio?.value ?? (type === 'weight' ? s.profile.weightLb || undefined : s.profile.bodyFat))
   const save = async () => {
     if (!val) return
     if (entry) await db.entries.update(entry.id!, { bio: { type, value: val } })
@@ -286,7 +286,7 @@ export function BiometricScreen({ entry }: { entry?: Entry }) {
     nav.pop(); nav.toast('Saved')
   }
   return <Page title={entry ? 'Edit Biometric' : 'Add Biometric'}>
-    <div className="card"><Seg value={type} options={[['weight', 'Weight'], ['bodyfat', 'Body Fat %']]} onChange={t => { setType(t); setVal(t === 'weight' ? s.profile.weightLb : s.profile.bodyFat) }} /></div>
+    <div className="card"><Seg value={type} options={[['weight', 'Weight'], ['bodyfat', 'Body Fat %']]} onChange={t => { setType(t); setVal(t === 'weight' ? s.profile.weightLb || undefined : s.profile.bodyFat) }} /></div>
     <div className="card flush"><div className="input-row"><label>{type === 'weight' ? 'Weight (lbs)' : 'Body fat (%)'}</label><NumIn value={val} onChange={setVal} /></div></div>
     <div className="pad"><button className="btn fill block" onClick={save}>Save</button></div>
   </Page>

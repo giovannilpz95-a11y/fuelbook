@@ -65,8 +65,8 @@ export interface Settings {
   ffPrices: Record<string, number>   // "chain/item/size" or "chain/item/combo" or "chain/item/group/option" -> my price
 }
 export const DEFAULTS: Settings = {
-  profile: { sex: 'male', age: 20, weightLb: 400, heightIn: 72 },
-  goal: { goalLb: 250, rateLb: 2, activity: 'moderate', bmr: 'mifflin', tef: false },
+  profile: { age: 0, weightLb: 0, heightIn: 0 },   // empty until the user fills in Profile
+  goal: { goalLb: 0, rateLb: 1, activity: 'moderate', bmr: 'mifflin', tef: false },
   macros: { mode: 'ratios', ratios: { p: 25, c: 45, f: 30 }, fixed: { p: 150, c: 200, f: 70 }, keto: { c: 25, p: 150 } },
   overrides: {}, scoreExclude: [],
   highlighted: ['fiber', 'iron', 'calcium', 'vitA', 'vitC', 'b12', 'folate', 'potassium'],
