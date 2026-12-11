@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
-import { db, cacheFood, dayTotals, logFood, logMeal, targetsOf, useSettings, MEAL_GROUPS, type Entry, type Food, type Meal, type MealGroup } from './db'
+import { db, cacheFood, logFood, logMeal, targetsOf, useSettings, MEAL_GROUPS, type Entry, type Food, type Meal, type MealGroup } from './db'
 import { searchUSDA, searchBranded, lookupBarcode, matchLocal, unitOptions, SOURCE_TAG } from './fooddata'
 import { GROUPS, NUTRIENTS, amt, derive, fmt, scale, sum, type Nut } from './nutrients'
-import { Bar, Icon, NumIn, Page, useNav } from './ui'
-import { MacroPage } from './Diary'
+import { Bar, Icon, MacroBar, NumIn, Page, useNav } from './ui'
 import { FastFoodHome } from './FastFood'
 import { activeFast, stopFast } from './Fasting'
 
@@ -100,9 +99,6 @@ export function FoodDetail({ food, entry, group = 'Uncategorized', onPick }: { f
   const [showAll, setShowAll] = useState(false)
   const fav = useLiveQuery(() => db.foods.get(food.id), [food.id])?.fav ?? food.fav
   const [date, setDate] = useState(entry?.date ?? nav.date)
-  const dayEntries = useLiveQuery(() => db.entries.where('date').equals(date).toArray(), [date]) ?? []
-  const day = useLiveQuery(() => db.days.get(date), [date])
-  const totals = dayTotals(dayEntries.filter(e => e.id !== entry?.id), day)
   const grams = (amount ?? 0) * units[unit].g
   const n: Nut = scale(food.nutrients, grams / food.base)
   const t = targetsOf(s)
@@ -150,8 +146,11 @@ export function FoodDetail({ food, entry, group = 'Uncategorized', onPick }: { f
           {food.tag && <div><span className="tag ff">{food.tag}</span></div>}
         </div>
       </div>
-      <div className="card"><h2>Macronutrient Targets</h2><MacroPage s={{ ...s, showRemaining: false }} totals={totals} preview={n} />
-        <div className="tiny">Lighter bar shows how this serving moves your day.</div></div>
+      <div className="card"><h2>Macronutrient Targets</h2>
+        <MacroBar name="Energy" value={n.energy ?? 0} target={t.energy} unit="kcal" color="var(--energy)" right="pct" />
+        <MacroBar name="Protein" value={n.protein ?? 0} target={t.protein} unit="g" color="var(--protein)" right="pct" />
+        <MacroBar name="Net Carbs" value={n.netCarbs ?? 0} target={t.netCarbs} unit="g" color="var(--netCarbs)" right="pct" />
+        <MacroBar name="Fat" value={n.fat ?? 0} target={t.fat} unit="g" color="var(--fat)" right="pct" /></div>
       <div className="card">
         <button className="between" style={{ width: '100%', minHeight: 44 }} onClick={() => setShowAll(!showAll)}><h2 style={{ margin: 0 }}>All Nutrients</h2><Icon n={showAll ? 'chevU' : 'chevD'} size={20} /></button>
         {showAll && <NutrientList n={n} ranges={t.ranges} />}
